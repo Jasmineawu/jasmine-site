@@ -254,12 +254,12 @@ body.feud #flEq .pop i.on{background:var(--c)}
 @keyframes barUp{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 
 /* phone keyboard open: keep the HUD, prompt, probe and answer box inside the visible area */
-body.kb #app{height:var(--vvh)!important;transform:translateY(var(--vvt));padding-top:6px;padding-bottom:4px}
-body.kb .toolbar{margin-top:4px}body.kb .iconbtn{height:32px}
-body.kb .box{padding:5px 8px 4px}body.kb .box .big{font-size:17px;margin-top:2px}body.kb .mid{gap:4px}
-body.kb .stage{margin-top:4px}body.kb #bgPlanet{display:none}
+body.kb #app{position:fixed;top:0;left:0;right:0;height:var(--vvh)!important;transform:translateY(var(--vvt));padding-top:6px;padding-bottom:4px}
+body.kb .toolbar{margin-top:4px}body.kb .iconbtn{height:30px}
+body.kb .box{padding:4px 8px 3px}body.kb .box .big{font-size:16px;margin-top:1px}body.kb .mid{gap:3px}
+body.kb .stage{flex:0 0 auto;margin-top:4px}body.kb #bgPlanet,body.kb #ruler,body.kb #you,body.kb .probeWrap{display:none!important}
+body.kb #scrPlay.on{position:relative;inset:auto;overflow:visible}body.kb .content{padding-right:0!important;min-height:0}
 body.kb .card{margin-top:0!important;padding:10px 12px 8px}body.kb #qText{font-size:18px;margin:6px 0 4px}body.kb .hint{display:none}
-body.kb .probeWrap{min-height:34px;padding:0 0 0 6px}body.kb #probe{width:52px}
 body.kb .controls{padding:6px 0 0}body.kb #timer{width:46px;height:46px}
 @media (prefers-reduced-motion:reduce){.bars .bar{animation:none;stroke-dashoffset:0}.bars .tip{animation:none;opacity:1}}
 .travRow{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
@@ -2558,12 +2558,20 @@ function openModal(id){lastFocus=document.activeElement;closeModals(true);const 
 function closeModals(keepFocus){let was=false;document.querySelectorAll(".modal.on").forEach(m=>{m.classList.remove("on");was=true;});if(was&&!keepFocus){if(phase==="question")$("answer").focus();else if(lastFocus&&lastFocus.focus)lastFocus.focus();}}
 function tierTable(L){return (L||MTIERS).map((t,i)=>'<tr><td><span class="dot" style="background:'+t.color+'"></span>'+(i+1)+'. '+t.name+' <small class="eq">('+t.eq+')</small></td><td>'+t.pts+' pts</td></tr>').join("");}
 
-// phone keyboards shrink the visible area without resizing the page: fit the app to what is visible
-function vvFit(){const v=window.visualViewport;if(!v)return;const kb=v.height<innerHeight*.8&&document.activeElement&&document.activeElement.tagName==="INPUT";
-  document.body.classList.toggle("kb",kb);const r=document.documentElement.style;r.setProperty("--vvh",v.height+"px");r.setProperty("--vvt",(kb?v.offsetTop:0)+"px");
-  if(kb&&(phase==="question"||phase==="checking")){buildRuler();setRuler(roundKm(),true);}}
+// Phone keyboards cover the page. While the answer box is focused on a touch phone, switch to a compact layout:
+// HUD, prompt and answer box stacked at the top, Voyager and the ruler hidden, sized to the visible area.
+// This also works inside an embedded frame, where the frame never learns the keyboard is open.
+const TOUCH=window.matchMedia&&matchMedia("(pointer:coarse)").matches;
+function vvFit(){const v=window.visualViewport,ae=document.activeElement,typing=ae&&ae.id==="answer";
+  const shrunk=v&&v.height<innerHeight*.8;const kb=typing&&(shrunk||TOUCH)&&(phase==="question"||phase==="checking");
+  document.body.classList.toggle("kb",!!kb);const r=document.documentElement.style;
+  r.setProperty("--vvh",(kb&&shrunk?v.height:innerHeight)+"px");r.setProperty("--vvt",(kb&&v?v.offsetTop:0)+"px");
+  if(kb&&(window.scrollY||document.documentElement.scrollTop))window.scrollTo(0,0); // stop iOS pushing the page up
+}
 if(window.visualViewport){visualViewport.addEventListener("resize",vvFit);visualViewport.addEventListener("scroll",vvFit);}
-document.addEventListener("focusout",()=>setTimeout(vvFit,60));document.addEventListener("focusin",()=>setTimeout(vvFit,60));
+document.addEventListener("focusin",()=>{vvFit();setTimeout(vvFit,60);setTimeout(vvFit,350);});
+document.addEventListener("focusout",()=>setTimeout(vvFit,60));
+window.addEventListener("scroll",()=>{if(document.body.classList.contains("kb"))vvFit();},{passive:true});
 /* ---------- wire up ---------- */
 function init(){
   load();drawSnd();
